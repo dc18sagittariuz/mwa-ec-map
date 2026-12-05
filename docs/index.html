@@ -7,7 +7,7 @@
 <title>EC Watch แผนที่ความนำไฟฟ้าน้ำประปา</title>
 <meta name="description" content="ติดตามและคาดการณ์ค่าความนำไฟฟ้า (EC) ของน้ำประปา กรุงเทพฯ นนทบุรี สมุทรปราการ ช่วงน้ำเค็มรุก (โครงการส่วนตัว)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -30,24 +30,18 @@
 
 <header class="hero">
   <div class="hero-in">
-    <div class="hero-title">
-      <svg class="drop big" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 1C9 7 3 13.5 3 20a9 9 0 0 0 18 0C21 13.5 15 7 12 1Z"/><path class="shine" d="M8 21a4 4 0 0 0 4 4" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
-      <div>
-        <h1>แผนที่ความนำไฟฟ้าน้ำประปา</h1>
-        <p class="h1sub">กรุงเทพฯ · นนทบุรี · สมุทรปราการ</p>
-        <p class="lede">ค่าตรวจวัดจริงและคาดการณ์ล่วงหน้า 48 ชั่วโมง</p>
-      </div>
-    </div>
+    <div class="chips" aria-label="เวลาข้อมูลล่าสุด"><span class="chip" id="cDate">–</span><span class="chip" id="cTime">–</span></div>
+    <h1><span class="nw">สถานการณ์ความเค็ม</span><span class="nw">น้ำประปาวันนี้</span></h1>
+    <p class="h1sub"><span class="nw">กรุงเทพฯ · นนทบุรี · สมุทรปราการ</span> <span class="dot">·</span> <span class="nw">ค่าตรวจวัดจริงและคาดการณ์</span><span class="nw">ล่วงหน้า 48 ชั่วโมง</span></p>
     <div class="kpis">
-      <div class="kpi"><span class="kpi-ic blue"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.6" class="hole"/></svg></span>
-        <div><div class="kpi-l">จุดตรวจวัดที่มีข้อมูล</div><div class="kpi-v"><b id="kN">–</b><span>จุด</span></div><div class="kpi-s" id="kNNote"></div></div></div>
-      <div class="kpi"><span class="kpi-ic sky"><svg viewBox="0 0 24 24"><path d="M2 12h4l3-7 4 14 3-7h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-        <div><div class="kpi-l">ค่า EC เฉลี่ย</div><div class="kpi-v"><b id="kAvg">–</b><span>µS/cm</span></div><div class="kpi-s" id="kAvgNote"></div></div></div>
-      <div class="kpi"><span class="kpi-ic amber"><svg viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 10v5M12 18h.01" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></span>
-        <div><div class="kpi-l">ค่าสูงสุด</div><div class="kpi-v"><b id="kMax">–</b><span>µS/cm</span></div><div class="kpi-s" id="kMaxAt"></div></div></div>
+      <div class="kpi"><div class="kpi-top"><div class="kpi-l">จุดตรวจวัดที่มีข้อมูล</div><span class="kpi-ic"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.6" class="hole"/></svg></span></div>
+        <div class="kpi-v"><b id="kN">–</b><span>จุด</span></div><div class="kpi-s" id="kNNote"></div></div>
+      <div class="kpi"><div class="kpi-top"><div class="kpi-l">ค่า EC เฉลี่ย</div><span class="kpi-ic"><svg viewBox="0 0 24 24"><path d="M2 12h4l3-7 4 14 3-7h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        <div class="kpi-v"><b id="kAvg">–</b><span>µS/cm</span></div><div class="kpi-s" id="kAvgNote"></div></div>
+      <div class="kpi" id="kMaxCard"><div class="kpi-top"><div class="kpi-l">ค่าสูงสุด</div><span class="kpi-ic"><svg viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 10v5M12 18h.01" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></span></div>
+        <div class="kpi-v"><b id="kMax">–</b><span>µS/cm</span></div><div class="kpi-s" id="kMaxAt"></div></div>
     </div>
   </div>
-  <svg class="waves" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 C 240 0 480 60 720 30 S 1200 0 1440 30 V60 H0Z"/><path class="w2" d="M0 40 C 260 20 520 60 760 40 S 1220 20 1440 42 V60 H0Z"/></svg>
 </header>
 
 <main class="wrap" id="viewOverview">

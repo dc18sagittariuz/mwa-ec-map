@@ -269,6 +269,8 @@ function render() {
   const t = hTime(hi);
   document.querySelector("#whenPill span").textContent = tTH(t);
   document.querySelector("#updated span").innerHTML = `<span class="ulong">อัปเดตล่าสุด ${tTH(D.generated)}</span><span class="ushort">${tShort(D.generated)} น.</span>`;
+  document.getElementById("cDate").textContent = new Date(D.generated).toLocaleDateString("th-TH", { day: "numeric", month: "long", year: "numeric", ...TZ });
+  document.getElementById("cTime").textContent = tShort(D.generated) + " น.";
   renderKPI(); renderLegend(); renderDetail(); renderProv(); renderSrc(); renderTrend(); renderOutlook();
 }
 
@@ -282,7 +284,9 @@ function renderKPI() {
   document.getElementById("kN").textContent = vs.length;
   document.getElementById("kAvg").textContent = fmt(avg);
   document.getElementById("kMax").textContent = fmt(mx?.v);
-  document.getElementById("kMax").style.color = mx ? colorOf(lvlOf(mx.v)) : "";
+  document.getElementById("kMax").style.color = mx ? `color-mix(in srgb,${colorOf(lvlOf(mx.v))} 72%,var(--ink))` : "";
+  const mxl = mx ? lvlOf(mx.v) : -1;  // เน้นการ์ดค่าสูงสุดด้วยพื้นสีอ่อนตามระดับ (เหมือนไทล์ที่ไฮไลต์)
+  document.getElementById("kMaxCard").style.setProperty("--tint", mxl >= 1 ? css(LVC[mxl]) : "transparent");
   // หมายเหตุช่วงเวลา: ค่าปัจจุบัน = ค่าวัดล่าสุดของแต่ละสถานี (เวลาวัดต่างกันเล็กน้อย) / คาดการณ์ = ณ เวลาที่เลือก
   const hm = d => tShort(d) + " น.";
   const day = d => new Date(d).toLocaleDateString("th-TH", { day: "numeric", month: "short", ...TZ });
