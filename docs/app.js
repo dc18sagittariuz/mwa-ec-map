@@ -374,7 +374,8 @@ function renderSrc() {
 }
 
 function renderTrend() {
-  const W = 560, H = 220, L0 = 44, R0 = 26, T0 = 12, B0 = 34;
+  // ความกว้าง viewBox ตามกล่องจริง (ความสูงคงที่) กราฟจึงไม่สูงเกินเมื่อการ์ดกว้าง
+  const W = Math.max(560, Math.min(1000, Math.round(document.getElementById("trend").clientWidth || 560))), H = 220, L0 = 44, R0 = 26, T0 = 12, B0 = 34;
   const now = new Date(D.generated).getTime(), t0 = now - 48 * 3600e3, t1 = now + 48 * 3600e3;
   const S = D.series || {};
   const ts = p => (p || []).map(q => [new Date(q[0]).getTime(), q[1]]).filter(q => q[0] >= t0);
@@ -434,7 +435,8 @@ function renderOutlook() {
     <dl class="kv"><dt>น้ำจากเขื่อนเจ้าพระยา (C.13)</dt><dd>${c13 && c13.q != null ? fmt(c13.q) + " ลบ.ม./วินาที" + (c13.dq ? ` (${c13.dq > 0 ? "+" : ""}${fmt(c13.dq)} จากเมื่อวาน)` : "") + `<br><span class="small">ข้อมูล ${tTH(c13.q_t || c13.t, { year: undefined })}</span>` : "ยังไม่มีข้อมูล"}</dd>
     <dt>น้ำขึ้นสูงสุดครั้งถัดไป</dt><dd>${o.next_high ? tTH(o.next_high.t, { year: undefined }) + " · " + o.next_high.m.toFixed(2) + " ม." + (o.spring_tide ? " · ช่วงน้ำเกิด" : "") : "–"}</dd>
     <dt>แนวน้ำเค็ม 0.25 g/L</dt><dd>${o.front ? `${esc(o.front.name)} กม. ${o.front.km} · ห่างสำแล ${o.front.dist_km} กม.` : (o.front_level === 0 ? "ยังไม่เข้าใกล้จุดสูบ" : "–")}</dd></dl>
-    <p class="small" style="margin:10px 0 0">ใช้ดูความเสี่ยงที่ไกลกว่าเวลาเดินทางของน้ำ ประเมินจากน้ำจืดที่ปล่อยจากเขื่อน ช่วงน้ำเกิด และแนวลิ่มน้ำเค็มในแม่น้ำ</p>`;
+    <p class="small" style="margin:10px 0 14px">ใช้ดูความเสี่ยงที่ไกลกว่าเวลาเดินทางของน้ำ ประเมินจากน้ำจืดที่ปล่อยจากเขื่อน ช่วงน้ำเกิด และแนวลิ่มน้ำเค็มในแม่น้ำ</p>
+    <div class="lvbox"><div class="lvbox-h">เกณฑ์สีของ EC (ระดับเตือนภัย กปน.)</div>${levelList()}</div>`;
 }
 
 function select(code, zoom) {
@@ -446,5 +448,7 @@ function select(code, zoom) {
   render();
 }
 
+let rzT; let rzW = innerWidth;
+addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(() => { if (typeof D !== "undefined" && D && innerWidth !== rzW) { rzW = innerWidth; renderTrend(); } }, 200); });
 load().catch(e => { document.querySelector("#updated span").textContent = "โหลดข้อมูลไม่สำเร็จ"; console.error(e); });
 setInterval(() => fetch("data/latest.json", { cache: "no-store" }).then(x => x.json()).then(d => { if (d.generated !== D.generated) { D = d; render(); } }).catch(() => {}), 5 * 60e3);

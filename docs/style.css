@@ -62,6 +62,16 @@ h1{font-weight:500;font-size:clamp(28px,3.4vw,46px);line-height:1.2;margin:14px 
 .wrap{max-width:1400px;margin:0 auto;padding-block:8px 28px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
 .grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
 .grid.mapfull{grid-template-columns:minmax(0,1fr)}
+/* แถวที่ 1: แผนที่ | สรุปจังหวัด + น้ำดิบ — สูงเท่ากัน; แถวที่ 2: แนวโน้ม | แนวโน้มน้ำเค็ม */
+.grid{align-items:stretch}
+.row2{margin-top:18px}
+.mapcard{display:flex;flex-direction:column}
+.mapwrap{flex:1 1 auto;display:flex;flex-direction:column}
+.mapwrap #map{flex:1 1 auto}
+.side{grid-auto-rows:auto;align-content:stretch}
+.side>.card:last-child{display:flex;flex-direction:column}
+.row2>.card{display:flex;flex-direction:column}
+body.mapmode .row2{display:none}
 .grid.mapfull .side{display:none}
 .grid.mapfull #map{height:min(80vh,860px)}
 @media (max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -200,3 +210,8 @@ body.mapmode .grid.mapfull #map{height:calc(100dvh - 150px);min-height:260px}
 .vtab th,.vtab td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 .vtab th:first-child,.vtab td:first-child{text-align:left}
 .vtab th{font-weight:600;vertical-align:bottom}
+
+/* เกณฑ์สีท้ายการ์ดแนวโน้มน้ำเค็ม (เติมพื้นที่ให้สูงเท่าการ์ดกราฟ) */
+.lvbox{margin-top:auto;position:relative;top:0;padding:10px 14px 8px;border:2px solid var(--line);border-radius:var(--radius);font-size:13px}
+.lvbox-h{font-weight:600;font-size:13.5px;margin-bottom:2px}
+.lvbox .legend-row{margin:3px 0!important;flex-wrap:wrap;row-gap:0!important}
