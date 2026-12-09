@@ -29,6 +29,20 @@ const pinSVG = (c, w = 18) => `<svg class="pin" width="${w}" height="${w * 1.36}
 const statusPill = li => li < 0 ? `<span class="status" style="background:var(--soft);color:var(--muted)">ไม่มีข้อมูล</span>`
   : `<span class="status" style="background:color-mix(in srgb,${css(LVC[li])} 18%,var(--surface));color:color-mix(in srgb,${css(LVC[li])} 70%,var(--ink))">${NAMES[li]}</span>`;
 
+// "บางส่วน": ค่าสูงมาจากโซนที่ครอบคลุมพื้นที่ส่วนน้อย (model.py area → part = [สัดส่วน, ค่าส่วนที่เหลือ, โซน])
+const partOf = (a, i) => a?.part?.[i] || null;
+const pctTxt = x => "~" + Math.max(1, Math.round(x * 100)) + "%";
+// ลายทแยง: สีระดับที่แสดง สลับกับสีระดับของพื้นที่ส่วนที่เหลือ (ใส่ใน <defs> ของ SVG ที่ Leaflet วาด)
+function hatchFill(path, li, rl) {
+  const svg = path.ownerSVGElement, id = `hp${li}_${rl}`;
+  if (!svg.getElementById(id)) {
+    let defs = svg.querySelector("defs");
+    if (!defs) { defs = document.createElementNS("http://www.w3.org/2000/svg", "defs"); svg.prepend(defs); }
+    defs.insertAdjacentHTML("beforeend", `<pattern id="${id}" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="${colorOf(rl)}"/><rect width="3.6" height="9" fill="${colorOf(li)}"/></pattern>`);
+  }
+  path.setAttribute("fill", `url(#${id})`);
+}
+
 let hi = 0, selected = null, map, distLayer, brLayer, markers = {}, tiles, mode = "dist";
 try { if (localStorage.getItem("ecw-mode") === "branch") mode = "branch"; } catch (e) {}
 // พื้นที่ที่กำลังแสดง: เขต/อำเภอ หรือ สาขา กปน.
@@ -255,9 +269,13 @@ function render() {
   const A = AREA(), br = mode === "branch";
   curLayer().eachLayer(l => {
     const p = l.feature.properties, v = A[p.code]?.f[hi] ?? null, li = lvlOf(v), sel = selected === p.code;
-    l.setStyle({ fillColor: colorOf(li), color: sel ? ink : (br ? css("--accent") : surf), weight: sel ? 3 : (br ? 1.5 : 1), fillOpacity: v == null ? .12 : .34, dashArray: v == null ? "3 3" : null });
+    const pt = partOf(A[p.code], hi);
+    l.setStyle({ fillColor: colorOf(li), color: sel ? ink : (br ? css("--accent") : surf), weight: sel ? 3 : (br ? 1.5 : 1), fillOpacity: v == null ? .12 : (pt ? .5 : .34), dashArray: v == null ? "3 3" : null });
+    if (pt && l._path) hatchFill(l._path, li, lvlOf(pt[1]));
     const parts = (A[p.code]?.parts || []).slice(0, 3).map(x => `สถานีสูบจ่าย${x[0]} ${Math.round(x[1] * 100)}%`).join(", ");
-    l.bindTooltip(`<b>${areaName(p)}</b><br>EC ${fmt(v)}${rangeTxt(A[p.code], hi)} µS/cm · ${v == null ? (hi ? "ยังคาดการณ์ไม่ได้" : "ไม่มีข้อมูล") : NAMES[li]}<br><span style="opacity:.75">${parts}</span>`, { sticky: true });
+    l.bindTooltip(`<b>${areaName(p)}</b><br>EC ${fmt(v)}${rangeTxt(A[p.code], hi)} µS/cm · ${v == null ? (hi ? "ยังคาดการณ์ไม่ได้" : "ไม่มีข้อมูล") : NAMES[li]}`
+      + (pt ? `<br><b>เฉพาะบางส่วน ${pctTxt(pt[0])}</b> (สถานีสูบจ่าย${pt[2].join(", ")}) · พื้นที่ส่วนใหญ่ ${fmt(pt[1])} ${NAMES[lvlOf(pt[1])]}` : "")
+      + `<br><span style="opacity:.75">${parts}</span>`, { sticky: true });
   });
   Object.entries(D.stations).forEach(([c, s]) => {
     const v = s.f[hi], li = lvlOf(v);
@@ -309,24 +327,26 @@ function renderLegend() {
   let lo = 0;
   document.getElementById("legend").innerHTML = NAMES.map((n, i) => { const h = CUTS[i];
     const s = `<div class="it">${pinSVG(css(LVC[i]), 13)}<span>${n}<small>${h == null ? "≥ " + lo.toLocaleString() : lo + "–" + h.toLocaleString()}</small></span></div>`; lo = h; return s; }).join("")
+    + `<div class="it"><span class="sw-part"></span><span>ลายทแยง<small>เฉพาะบางส่วนของพื้นที่</small></span></div>`
     + `<div class="it"><span class="sw-unk"></span><span>${hi ? "ยังคาดการณ์ไม่ได้" : "ไม่มีข้อมูล"}<small>µS/cm</small></span></div>`;
 }
 
 function renderDetail() {
   const el = document.getElementById("detail");
   if (!selected) {
-    el.innerHTML = `<p class="small" style="margin:0">${mode === "dist" ? "แตะเขตหรือหมุดบนแผนที่" : "แตะพื้นที่สาขาหรือหมุดบนแผนที่"} หรือเลือกจากช่องค้นหา เพื่อดูว่าพื้นที่นั้นรับน้ำจากที่ไหน และค่าที่คาดการณ์ 48 ชั่วโมง · หมุด = สถานีตรวจวัด สีพื้น = ค่าสูงสุดของพื้นที่จ่ายน้ำที่ครอบคลุมพื้นที่นั้นตั้งแต่ 10%</p>`;
+    el.innerHTML = `<p class="small" style="margin:0">${mode === "dist" ? "แตะเขตหรือหมุดบนแผนที่" : "แตะพื้นที่สาขาหรือหมุดบนแผนที่"} หรือเลือกจากช่องค้นหา เพื่อดูว่าพื้นที่นั้นรับน้ำจากที่ไหน และค่าที่คาดการณ์ 48 ชั่วโมง · หมุด = สถานีตรวจวัด สีพื้น = ค่าสูงสุดของพื้นที่จ่ายน้ำที่ครอบคลุมพื้นที่นั้นตั้งแต่ 10% (ลายทแยง = ค่านั้นเป็นของพื้นที่ส่วนน้อย)</p>`;
     return;
   }
-  const p = areaProps(selected), d = AREA()[selected], v = d.f[hi], li = lvlOf(v);
+  const p = areaProps(selected), d = AREA()[selected], v = d.f[hi], li = lvlOf(v), pt = partOf(d, hi);
   const parts = d.parts.map(x => { const z = D.zones[x[0]]; return `${Math.round(x[1] * 100)}% สถานีสูบจ่าย${x[0]} <span class="small">(โรงผลิต${z.plant} · น้ำดิบ${SRC[z.src]})</span>`; }).join("<br>");
   el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;justify-content:space-between">
       <div><div class="small">${mode === "dist" ? p.pro : "สาขาการประปา (ขอบเขตตามไฟล์ KMZ)"}</div><h2 style="font-family:var(--f-display);font-size:20px;margin:0">${mode === "dist" ? (p.pro === "กรุงเทพมหานคร" ? "เขต" : "อำเภอ") + p.th : "สาขา" + p.name}</h2></div>
       <div style="display:flex;gap:10px;align-items:baseline"><span class="big" style="color:${colorOf(li)}">${fmt(v)}</span><span class="small">µS/cm${rangeOf(d, hi) ? `<br>ช่วง ${fmt(d.lo[hi])}–${fmt(d.hi[hi])}` : ""}</span>${statusPill(li)}</div></div>
+    ${pt ? `<p class="partnote">ค่านี้เป็นของ<b>บางส่วนของพื้นที่ ${pctTxt(pt[0])}</b> ที่รับน้ำจากสถานีสูบจ่าย${pt[2].join(", ")} · พื้นที่ส่วนใหญ่ที่เหลือคาดว่า <b>${fmt(pt[1])}</b> µS/cm (${NAMES[lvlOf(pt[1])]}) — ดูว่าบ้านอยู่ฝั่งไหนจากหมุดสถานีใกล้บ้านบนแผนที่</p>` : ""}
     <dl class="kv"><dt>ความเค็มโดยประมาณ</dt><dd>${v == null ? "–" : "~" + salt(v) + " g/L"}</dd><dt>คลอไรด์โดยประมาณ</dt><dd>${clTxt(v)}</dd><dt>โซเดียมโดยประมาณ</dt><dd>${naTxt(v)}</dd><dt>รับน้ำจาก</dt><dd>${parts}</dd></dl>
-    ${li >= 4 ? `<p class="advice">${ADVICE}</p>` : ""}
+    ${li >= 4 ? `<p class="advice">${pt ? `สำหรับพื้นที่ส่วนที่รับน้ำจากสถานีสูบจ่าย${pt[2].join(", ")}: ` : ""}${ADVICE}</p>` : ""}
     <div class="small" style="margin-top:10px">คาดการณ์ (µS/cm)</div>
-    <div class="fcrow">${D.horizons.map((h, i) => `<span>${h ? "+" + h : "ตอนนี้"} ${statusLike(d.f[i])}${rangeOf(d, i) ? `<small class="rng">${fmt(d.lo[i])}–${fmt(d.hi[i])}</small>` : ""}</span>`).join("")}</div>
+    <div class="fcrow">${D.horizons.map((h, i) => `<span>${h ? "+" + h : "ตอนนี้"} ${statusLike(d.f[i], partOf(d, i))}${rangeOf(d, i) ? `<small class="rng">${fmt(d.lo[i])}–${fmt(d.hi[i])}</small>` : ""}${partOf(d, i) ? `<small class="rng">บางส่วน ${pctTxt(partOf(d, i)[0])}</small>` : ""}</span>`).join("")}</div>
     <p class="small" style="margin:6px 0 0">ตัวเลขเล็กใต้ค่าคาดการณ์ = ช่วงที่ค่าจริงน่าจะอยู่ (ทดสอบย้อนหลังปี 2567 ค่าจริงตกในช่วงนี้ราว 8 ใน 10 ครั้ง)</p>
     <p style="margin:10px 0 0"><button class="link" id="clr">กลับไปภาพรวม</button></p>`;
   document.getElementById("clr").onclick = () => select(null, true);
@@ -334,7 +354,9 @@ function renderDetail() {
 // ช่วงที่ค่าจริงน่าจะอยู่ (config/intervals.json: ทดสอบย้อนหลังปี 2567 ครอบคลุมค่าจริง ~83%)
 const rangeOf = (o, i) => o && o.lo && o.hi && o.lo[i] != null && o.hi[i] != null && Math.round(o.hi[i]) - Math.round(o.lo[i]) >= 2 ? [o.lo[i], o.hi[i]] : null;
 const rangeTxt = (o, i, pre = " ") => { const r = rangeOf(o, i); return r ? `${pre}(${fmt(r[0])}–${fmt(r[1])})` : ""; };
-const statusLike = v => { const li = lvlOf(v); return `<span class="status" style="background:${li < 0 ? "var(--soft)" : `color-mix(in srgb,${css(LVC[li])} 22%,var(--surface))`};color:var(--ink)">${fmt(v)}</span>`; };
+const statusLike = (v, pt) => { const li = lvlOf(v), bg = li < 0 ? "var(--soft)" : `color-mix(in srgb,${css(LVC[li])} 22%,var(--surface))`;
+  const fill = pt ? `repeating-linear-gradient(45deg,${bg} 0 4px,color-mix(in srgb,${css(LVC[lvlOf(pt[1])])} 22%,var(--surface)) 4px 8px)` : bg;
+  return `<span class="status" style="background:${fill};color:var(--ink)">${fmt(v)}</span>`; };
 
 function renderProv() {
   const by = {};

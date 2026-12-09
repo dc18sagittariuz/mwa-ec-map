@@ -94,6 +94,8 @@ select{font-size:13px;padding:6px 12px;border-radius:999px;border:2px solid var(
 .legend .it{display:flex;align-items:center;gap:6px}
 .legend .it small{color:var(--muted);display:block;line-height:1.1}
 .pin{width:13px;height:18px;flex:none}
+.sw-part{width:14px;height:14px;border-radius:3px;background:repeating-linear-gradient(45deg,var(--l4) 0 3px,var(--l0) 3px 6px);opacity:.8}
+.partnote{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:var(--soft);font-size:13px;line-height:1.55}
 .sw-unk{width:14px;height:14px;border-radius:3px;background:repeating-linear-gradient(45deg,var(--nodata) 0 3px,transparent 3px 6px);border:1px solid var(--nodata)}
 .detail{padding:16px 20px;border-top:1px solid var(--line)}
 .detail .big{font-size:30px;font-weight:600;line-height:1.1}

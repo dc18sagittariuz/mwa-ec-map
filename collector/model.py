@@ -283,6 +283,9 @@ def build(cfg, now, tw_hist, raw_hist, latest_tw, latest_raw, tide=None):
             lo.append(agg(codes, i, "lo") if ps_known else None)
             hi.append(agg(codes, i, "hi") if ps_known else None)
         zones[ps] = {"plant": z["plant"], "src": z["src"], "stations": codes, "f": f, "lo": lo, "hi": hi}
+    cuts = cfg.get("levels") or []
+    lvl = lambda v: sum(v >= c for c in cuts)
+
     def area(parts):
         use = [p for p in parts if p[1] >= 0.1]   # โซนที่ครอบคลุมพื้นที่ ≥10%
         out = {"parts": parts}
@@ -291,6 +294,22 @@ def build(cfg, now, tw_hist, raw_hist, latest_tw, latest_raw, tide=None):
             for i in range(len(HORIZONS)):
                 vs = [zones[p[0]][key][i] for p in use]
                 out[key].append(max(vs) if vs and None not in vs else None)
+        # ค่าสูงสุดมาจากโซนที่ครอบคลุมพื้นที่ส่วนน้อย → "บางส่วน": [สัดส่วนพื้นที่ที่อยู่ระดับเดียวกับค่าที่แสดง,
+        #   ค่าสูงสุดของพื้นที่ส่วนที่เหลือ, ชื่อโซนที่ให้ค่าสูง] — คิดเทียบกับโซนทั้งหมดใน parts ที่ทราบค่า
+        # ใช้เมื่อระดับ ≥ "สูงขึ้น" และพื้นที่ระดับนั้น < 50% (เช่น บางบัวทอง: บางเขน 14% ขณะที่ 85% เป็นน้ำแม่กลอง)
+        out["part"] = []
+        for i, v in enumerate(out["f"]):
+            known = [(z, w, zones[z]["f"][i]) for z, w in parts if zones[z]["f"][i] is not None]
+            tot = sum(w for _, w, _ in known)
+            if v is None or not tot or lvl(v) < 1:
+                out["part"].append(None)
+                continue
+            top = [(z, w) for z, w, x in known if lvl(x) >= lvl(v)]
+            rest = [x for _, _, x in known if lvl(x) < lvl(v)]
+            share = sum(w for _, w in top) / tot
+            out["part"].append([round(share, 2), round(max(rest), 1), [z for z, _ in top]] if share < 0.5 and rest else None)
+        if not any(out["part"]):
+            del out["part"]
         return out
 
     districts = {dc: area(parts) for dc, parts in cfg["district_zones"].items()}

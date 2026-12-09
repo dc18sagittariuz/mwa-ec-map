@@ -143,7 +143,8 @@ function analyse() {
   const H = D.horizons, now = new Date(D.generated).getTime();
   const rows = Object.entries(D.districts).map(([c, a]) => {
     const [m, i] = maxOf(a.f);
-    return { c, now: a.f[0], max: m, at: i, hi: i >= 0 && a.hi ? a.hi[i] : null, l: lvl(m), lnow: lvl(a.f[0]) };
+    // pt = ค่าสูงสุดเป็นของพื้นที่ส่วนน้อย (model.py: part = [สัดส่วน, ค่าส่วนที่เหลือ, โซน])
+    return { c, now: a.f[0], max: m, at: i, hi: i >= 0 && a.hi ? a.hi[i] : null, l: lvl(m), lnow: lvl(a.f[0]), pt: i >= 0 ? a.part?.[i] || null : null };
   }).filter(r => r.max != null);
   rows.sort((a, b) => b.max - a.max);
   const worst = rows[0] || { max: null, l: -1 };
@@ -229,10 +230,15 @@ function mapSVG(A) {
   const k = Math.cos((y0 + y1) / 2 * Math.PI / 180), sx = (W - 4) / ((x1 - x0) * k), sy = (Hh - 4) / (y1 - y0), s = Math.min(sx, sy);
   const ox = (W - (x1 - x0) * k * s) / 2, oy = (Hh - (y1 - y0) * s) / 2;
   const P = ([x, y]) => (ox + (x - x0) * k * s).toFixed(1) + " " + (oy + (y1 - y) * s).toFixed(1);
+  const pats = {};
   const paths = G.features.map(f => { const r = by[f.properties.code], i = r ? r.l : -1;
     const d = rings(f).map(p => p.map(ring => "M" + ring.map(P).join("L") + "Z").join("")).join("");
-    return `<path d="${d}" fill="${i < 0 ? "#eef2f6" : col(i)}" fill-opacity="${i < 0 ? 1 : .85}" stroke="#fff" stroke-width=".8"/>`; }).join("");
-  return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="แผนที่ระดับสูงสุดที่คาดใน 48 ชั่วโมงรายเขต/อำเภอ">${paths}</svg>`;
+    let fill = i < 0 ? "#eef2f6" : col(i);
+    if (r && r.pt) { const rl = lvl(r.pt[1]), id = `rp${i}_${rl}`;   // ลายทแยง = ค่าสูงเป็นของพื้นที่ส่วนน้อย
+      pats[id] = `<pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="${col(rl)}"/><rect width="1.7" height="4" fill="${col(i)}"/></pattern>`;
+      fill = `url(#${id})`; }
+    return `<path d="${d}" fill="${fill}" fill-opacity="${i < 0 ? 1 : .85}" stroke="#fff" stroke-width=".8"/>`; }).join("");
+  return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="แผนที่ระดับสูงสุดที่คาดใน 48 ชั่วโมงรายเขต/อำเภอ"><defs>${Object.values(pats).join("")}</defs>${paths}</svg>`;
 }
 
 function render() {
@@ -250,7 +256,7 @@ function render() {
     fact("น้ำดิบสำแล", fmt(s.cond), "µS/cm", lvl(s.cond), q != null ? `น้ำจากเขื่อน ${fmt(q)} ลบ.ม./วิ` : ""),
   ].join("");
   // ---- พื้นที่ที่ต้องจับตา ----
-  const top = A.rows.slice(0, 6).map(r => `<tr><td>${areaName(r.c)} <small>${proOf(r.c) === "กรุงเทพมหานคร" ? "" : proOf(r.c)}</small></td><td>${fmt(r.now)}</td><td><b>${fmt(r.max)}</b></td><td>${r.at > 0 ? "+" + H[r.at] + " ชม." : "ตอนนี้"}</td><td><span class="pill" style="background:${tint(r.l, 30)}">${NAMES[r.l] || "–"}</span></td></tr>`).join("");
+  const top = A.rows.slice(0, 6).map(r => `<tr><td>${areaName(r.c)} <small>${proOf(r.c) === "กรุงเทพมหานคร" ? "" : proOf(r.c)}${r.pt ? ` บางส่วน ~${Math.max(1, Math.round(r.pt[0] * 100))}%` : ""}</small></td><td>${fmt(r.now)}</td><td><b>${fmt(r.max)}</b></td><td>${r.at > 0 ? "+" + H[r.at] + " ชม." : "ตอนนี้"}</td><td><span class="pill" style="background:${tint(r.l, 30)}">${NAMES[r.l] || "–"}</span></td></tr>`).join("");
   // ---- ตาราง 48 ชม. ----
   const fc = (D.series || {}).samlae_fc || [];
   const sam = H.map((h, i) => { if (i === 0) return s.cond ?? null; const T = now + h * 3600e3; let best = null, bd = 1e12;
@@ -275,7 +281,7 @@ function render() {
     <div class="body">
       <section class="facts" aria-label="ตัวเลขหลัก">${facts}</section>
       <section class="two">
-        <div class="map"><h2>ระดับสูงสุดใน 48 ชม.<span>รายเขต/อำเภอ</span></h2>${mapSVG(A)}<div class="cap">สีเทา = ยังคาดการณ์ไม่ได้ · กทม. นนทบุรี สมุทรปราการ</div></div>
+        <div class="map"><h2>ระดับสูงสุดใน 48 ชม.<span>รายเขต/อำเภอ</span></h2>${mapSVG(A)}<div class="cap">สีเทา = ยังคาดการณ์ไม่ได้${A.rows.some(r => r.pt) ? " · ลายทแยง = ค่าสูงเฉพาะบางส่วนของพื้นที่" : ""} · กทม. นนทบุรี สมุทรปราการ</div></div>
         <div><h2>พื้นที่ที่ต้องจับตา<span>เรียงตามค่าสูงสุดที่คาดใน 48 ชม. (µS/cm)</span></h2>
           <table class="watch"><thead><tr><th>พื้นที่</th><th>ตอนนี้</th><th>สูงสุด</th><th>เมื่อ</th><th>ระดับ</th></tr></thead><tbody>${top}</tbody></table></div>
       </section>
